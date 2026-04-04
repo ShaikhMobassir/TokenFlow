@@ -21,3 +21,17 @@ export async function updateProfile(updates: { full_name: string, year: string, 
   revalidatePath('/', 'layout')
   return { success: true }
 }
+
+export async function deleteAccount() {
+  const supabase = createClient()
+  const { data: { user } } = await supabase.auth.getUser()
+  if (!user) return { error: 'Not authenticated' }
+
+  // Execute the secure postgres function to instantly eradicate the account
+  const { error } = await supabase.rpc('delete_user')
+  if (error) return { error: error.message }
+
+  // Sign out visually
+  await supabase.auth.signOut()
+  return { success: true }
+}

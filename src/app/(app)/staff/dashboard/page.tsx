@@ -2,6 +2,10 @@ import { createClient } from '@/utils/supabase/server'
 import { redirect } from 'next/navigation'
 import { StaffDashboard } from './staff-dashboard'
 
+export const dynamic = 'force-dynamic'
+export const fetchCache = 'force-no-store'
+export const revalidate = 0
+
 export default async function DashboardPage({ searchParams }: { searchParams: { dept?: string } }) {
   const supabase = createClient()
   const { data: { user } } = await supabase.auth.getUser()
@@ -32,12 +36,11 @@ export default async function DashboardPage({ searchParams }: { searchParams: { 
   const today = new Date()
   today.setHours(0,0,0,0)
   
-  // Fetch tokens for the default department
   const { data: tokens } = await supabase
     .from('tokens')
     .select('*, profiles(full_name)')
     .eq('department_id', defaultDeptId)
-    .gte('joined_at', today.toISOString())
+    .or(`status.in.(waiting,called,snoozed),joined_at.gte.${today.toISOString()}`)
     .order('daily_queue_number', { ascending: true })
 
   return (

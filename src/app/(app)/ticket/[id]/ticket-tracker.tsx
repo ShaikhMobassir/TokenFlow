@@ -2,9 +2,9 @@
 
 import { useState, useEffect, useRef } from 'react'
 import { createBrowserClient } from '@supabase/ssr'
-import { Clock, MapPin, AlertCircle, BellRing, XCircle, ArrowDownCircle } from 'lucide-react'
+import { Clock, MapPin, AlertCircle, BellRing, XCircle, ArrowDownCircle, MessageSquare } from 'lucide-react'
 import { useToast } from '@/hooks/use-toast'
-import { snoozeToken, cancelToken } from './actions'
+import { snoozeToken, cancelToken, submitFeedback } from './actions'
 import { useRouter } from 'next/navigation'
 
 export function TicketTracker({ initialToken, initialPeopleAhead }: { initialToken: any, initialPeopleAhead: number }) {
@@ -12,6 +12,10 @@ export function TicketTracker({ initialToken, initialPeopleAhead }: { initialTok
   const [peopleAhead, setPeopleAhead] = useState(initialPeopleAhead)
   const [department, setDepartment] = useState(initialToken.departments)
   const [loadingAction, setLoadingAction] = useState<string | null>(null)
+  
+  const [feedback, setFeedback] = useState('')
+  const [sendingFeedback, setSendingFeedback] = useState(false)
+  const [feedbackSent, setFeedbackSent] = useState(false)
   
   // Create a mutable ref to escape stale closure bounds in the realtime webhook callbacks
   const tokenRef = useRef(token)
@@ -83,6 +87,20 @@ export function TicketTracker({ initialToken, initialPeopleAhead }: { initialTok
     setLoadingAction(null)
   }
 
+  const handleSendFeedback = async () => {
+    if (!feedback.trim()) return
+    setSendingFeedback(true)
+    const res = await submitFeedback(department.id, feedback)
+    setSendingFeedback(false)
+    if (res?.error) {
+       toast({ variant: 'destructive', title: 'Failed to send', description: res.error })
+    } else {
+       toast({ title: 'Feedback Sent!', description: 'Your voice has been recorded.' })
+       setFeedbackSent(true)
+       setFeedback('')
+    }
+  }
+
   const waitTimeRaw = peopleAhead * department.avg_service_minutes
   const waitTime = waitTimeRaw === 0 && token.status === 'waiting' ? 1 : waitTimeRaw
   const isWalkingTime = waitTime <= 10 && waitTime > 0
@@ -147,6 +165,35 @@ export function TicketTracker({ initialToken, initialPeopleAhead }: { initialTok
           {loadingAction === 'cancel' ? 'Processing...' : 'Cancel Token'}
         </button>
       </div>
+
+      <div className="px-6 pb-6 mt-2 border-t border-zinc-100 dark:border-zinc-800 pt-6">
+        <h4 className="flex items-center text-sm font-semibold text-zinc-900 dark:text-zinc-50 mb-3">
+          <MessageSquare className="w-4 h-4 mr-2 text-indigo-500" />
+          Send Anonymous Feedback
+        </h4>
+        {feedbackSent ? (
+          <div className="text-sm text-emerald-600 dark:text-emerald-400 font-medium py-2 bg-emerald-50 dark:bg-emerald-950/30 px-4 rounded-lg">
+            Thank you! Your feedback has been securely transmitted to {department.name}.
+          </div>
+        ) : (
+          <div className="flex gap-2">
+            <input 
+              value={feedback}
+              onChange={e => setFeedback(e.target.value)}
+              placeholder="What could be improved?"
+              className="flex-1 text-sm h-10 px-3 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900/50 focus:ring-2 focus:ring-indigo-500 focus:outline-none placeholder:text-zinc-400 dark:placeholder:text-zinc-600 transition-all"
+            />
+            <button 
+              disabled={sendingFeedback || !feedback.trim()}
+              onClick={handleSendFeedback}
+              className="h-10 px-4 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-sm font-medium disabled:opacity-50 transition-colors shadow-sm"
+            >
+              {sendingFeedback ? 'Sending...' : 'Send'}
+            </button>
+          </div>
+        )}
+      </div>
+
     </div>
   )
 }

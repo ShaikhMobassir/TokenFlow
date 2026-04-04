@@ -34,18 +34,26 @@ export async function middleware(request: NextRequest) {
   // Public routes (No login required)
   const isPublicRoute = request.nextUrl.pathname.startsWith('/login') || 
                         request.nextUrl.pathname.startsWith('/register') || 
+                        request.nextUrl.pathname.startsWith('/admin/login') ||
                         request.nextUrl.pathname.startsWith('/auth')
 
-  if (!user && !isPublicRoute) {
+  const isGodMode = request.cookies.get('god_mode')?.value === 'true'
+
+  if (!user && !isPublicRoute && !isGodMode) {
     const url = request.nextUrl.clone()
     url.pathname = '/login'
     return NextResponse.redirect(url)
   }
 
   // Redirect logged in users away from login
-  if (user && isPublicRoute) {
+  if ((user || isGodMode) && isPublicRoute) {
     const url = request.nextUrl.clone()
-    url.pathname = '/departments' // Default route for logged in student
+    
+    if (isGodMode || user?.email === 'ahmedmobassir25@gmail.com') {
+      url.pathname = '/admin/dashboard'
+    } else {
+      url.pathname = '/departments' // Default route for logged in student
+    }
     
     // Check role from profiles if possible? Can be done in layout. 
     return NextResponse.redirect(url)

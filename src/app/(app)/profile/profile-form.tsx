@@ -3,7 +3,7 @@
 import { useState } from 'react'
 import { createBrowserClient } from '@supabase/ssr'
 import { useToast } from '@/hooks/use-toast'
-import { updateProfile } from './actions'
+import { updateProfile, deleteAccount } from './actions'
 import { UploadCloud, Loader2, Save } from 'lucide-react'
 
 export function ProfileForm({ profile, user }: { profile: any, user: any }) {
@@ -14,6 +14,7 @@ export function ProfileForm({ profile, user }: { profile: any, user: any }) {
   
   const [loading, setLoading] = useState(false)
   const [uploading, setUploading] = useState(false)
+  const [deleting, setDeleting] = useState(false)
   const { toast } = useToast()
 
   const supabase = createBrowserClient(
@@ -55,6 +56,21 @@ export function ProfileForm({ profile, user }: { profile: any, user: any }) {
       toast({ title: 'Profile Updated', description: 'Your changes have been saved gracefully.' })
     }
     setLoading(false)
+  }
+
+  const handleDelete = async () => {
+    if (!window.confirm("Are you absolutely sure you want to delete your account? This action cannot be undone and you will lose your queue position.")) return;
+    
+    setDeleting(true)
+    const res = await deleteAccount()
+    if (res?.error) {
+      toast({ variant: 'destructive', title: 'Error', description: res.error })
+      setDeleting(false)
+    } else {
+      toast({ title: 'Account Deleted', description: 'Your account has been completely wiped.' })
+      // Hard redirect to clear out all state and session caching instantly
+      window.location.href = '/'
+    }
   }
 
   const initials = fullName ? fullName.substring(0, 2).toUpperCase() : 'U'
@@ -150,11 +166,27 @@ export function ProfileForm({ profile, user }: { profile: any, user: any }) {
         </div>
       </div>
 
-      <div className="flex justify-end">
+      {/* Danger Zone */}
+      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center p-6 border border-red-200 dark:border-red-900/50 bg-red-50/50 dark:bg-red-950/20 rounded-xl gap-4">
+        <div>
+          <h4 className="font-semibold text-red-600 dark:text-red-400">Danger Zone</h4>
+          <p className="text-sm text-red-500 dark:text-red-400/80 mt-1">Permanently delete your account. This will completely wipe your profile from the database.</p>
+        </div>
+        <button 
+          type="button" 
+          onClick={handleDelete}
+          disabled={deleting}
+          className="whitespace-nowrap px-4 py-2 bg-red-100 text-red-700 hover:bg-red-200 dark:bg-red-900/40 dark:text-red-300 dark:hover:bg-red-800/50 rounded-lg font-medium transition-colors disabled:opacity-50 text-sm"
+        >
+          {deleting ? 'Deleting...' : 'Delete Account'}
+        </button>
+      </div>
+
+      <div className="flex justify-end pt-4 border-t border-zinc-200 dark:border-zinc-800">
         <button 
           type="submit" 
           disabled={loading}
-          className="flex items-center px-6 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg font-medium transition-colors disabled:opacity-50"
+          className="flex items-center px-6 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg font-medium transition-colors disabled:opacity-50 shadow-sm"
         >
           {loading ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Save className="w-4 h-4 mr-2" />}
           Save Changes

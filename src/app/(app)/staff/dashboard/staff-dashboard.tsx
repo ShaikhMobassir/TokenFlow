@@ -11,6 +11,11 @@ export function StaffDashboard({ initialTokens, departments, initialDepartmentId
   const router = useRouter()
   // Department Switching
   const [departmentId, setDepartmentId] = useState(initialDepartmentId)
+  
+  useEffect(() => {
+    setDepartmentId(initialDepartmentId)
+  }, [initialDepartmentId])
+
   const department = departments.find(d => d.id === departmentId) || departments[0]
   
   // Realtime Data state
@@ -119,7 +124,7 @@ export function StaffDashboard({ initialTokens, departments, initialDepartmentId
       return t
     }))
 
-    handleAction(moveToken, [t1.id, t2Num, t2.id, t1Num], 'swap')
+    handleAction(moveToken, [t1.id, t1Num, t2.id, t2Num], 'swap')
   }
 
   const handleCallSpecific = async (id: string) => {
@@ -150,6 +155,7 @@ export function StaffDashboard({ initialTokens, departments, initialDepartmentId
             onChange={(e) => {
               setDepartmentId(e.target.value)
               router.push(`?dept=${e.target.value}`) // Triggers Next.js to swap the initial tokens via server component!
+              router.refresh()
             }}
             className="h-10 px-4 rounded-lg bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-sm font-semibold cursor-pointer outline-none focus:ring-2 focus:ring-indigo-500 transition-shadow"
           >
