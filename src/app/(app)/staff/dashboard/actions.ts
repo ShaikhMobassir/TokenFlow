@@ -16,9 +16,14 @@ async function dispatchCallEmail(departmentId: string, queueNumber: number, stud
   const supabase = createClient()
   const { data: dept } = await supabase.from('departments').select('name').eq('id', departmentId).single()
   
-  // Use the student's actual email logic in production
-  // Hardcoded for testing since Resend sandbox blocks unverified domain recipients
-  const studentEmail = 'mob810172@gmail.com'
+  // Fetch the actual student's email from their profile
+  const { data: studentProfile } = await supabase.from('profiles').select('email').eq('id', studentId).single()
+  const studentEmail = studentProfile?.email
+
+  if (!studentEmail) {
+    console.warn(`[SYS] Could not find email for student ${studentId}`)
+    return
+  }
 
   console.log('=============================================')
   console.log(`[SYS] Virtual Email trace generated for ${studentEmail}`)
