@@ -1,6 +1,8 @@
 name: Build Native Android APK
 
 on:
+  push:
+    branches: [ main ]
   workflow_dispatch: 
 
 jobs:
@@ -17,8 +19,8 @@ jobs:
           mkdir capacitor-app
           cd capacitor-app
           npm init -y
-          npm i @capacitor/core
-          npm i -D @capacitor/cli @capacitor/android
+          npm i @capacitor/core@6
+          npm i -D @capacitor/cli@6 @capacitor/android@6
           
           mkdir -p www
           echo "<html><body>Redirecting to Tokenflow...</body></html>" > www/index.html
