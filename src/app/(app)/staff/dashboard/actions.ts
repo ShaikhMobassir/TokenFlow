@@ -26,13 +26,18 @@ async function dispatchCallEmail(departmentId: string, queueNumber: number, stud
   if (process.env.RESEND_API_KEY) {
     console.log('🚀 [RESEND API] Delivering payload to SMTP...')
     try {
-      await resend.emails.send({
+      const { data, error } = await resend.emails.send({
         from: 'Tokenflow <onboarding@resend.dev>',
         to: studentEmail,
-        subject: `It's your turn at ${dept?.name}!`,
+        subject: `[${new Date().toLocaleTimeString()}] It's your turn at ${dept?.name}!`,
         html: `<h2>It's time!</h2><p>Your queue ticket <strong>#${queueNumber}</strong> has just been called.</p><br><p>Please proceed immediately to the counter.</p>`
       })
-      console.log('✅ [RESEND API] Email successfully handed off to the internet!')
+
+      if (error) {
+        console.error('❌ [RESEND API] Resend returned an error:', error)
+      } else {
+        console.log('✅ [RESEND API] Email successfully handed off to the internet!', data)
+      }
     } catch (e) {
       console.error('❌ [RESEND API] Failed to deliver physical email:', e)
     }

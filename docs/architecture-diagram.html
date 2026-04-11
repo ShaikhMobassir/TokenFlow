@@ -1,0 +1,529 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TokenFlow — System Architecture</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:'Inter',sans-serif;background:#0a0e1a;color:#e2e8f0;min-height:100vh;overflow-x:hidden}
+.header{text-align:center;padding:40px 20px 20px;position:relative}
+.header h1{font-size:2.2rem;font-weight:800;background:linear-gradient(135deg,#6366f1,#8b5cf6,#a78bfa);-webkit-background-clip:text;-webkit-text-fill-color:transparent;letter-spacing:-0.5px}
+.header p{color:#94a3b8;font-size:0.95rem;margin-top:8px}
+.legend{display:flex;gap:16px;justify-content:center;flex-wrap:wrap;margin:16px auto;max-width:900px}
+.legend-item{display:flex;align-items:center;gap:6px;font-size:0.75rem;color:#94a3b8}
+.legend-dot{width:10px;height:10px;border-radius:50%}
+.canvas{position:relative;width:1200px;margin:20px auto 60px;height:820px}
+@media(max-width:1240px){.canvas{transform:scale(0.75);transform-origin:top center}}
+
+/* Zone containers */
+.zone{position:absolute;border-radius:16px;border:2px dashed;padding:16px;transition:box-shadow .3s}
+.zone:hover{box-shadow:0 0 30px rgba(99,102,241,0.15)}
+.zone-label{font-size:0.7rem;font-weight:700;text-transform:uppercase;letter-spacing:1.5px;margin-bottom:10px;display:flex;align-items:center;gap:6px}
+.zone-icon{width:20px;height:20px;border-radius:4px;display:flex;align-items:center;justify-content:center;font-size:11px}
+
+/* Client Layer */
+.zone-client{top:0;left:0;width:200px;height:340px;border-color:#6366f140;background:rgba(99,102,241,0.04)}
+.zone-client .zone-label{color:#818cf8}
+.zone-client .zone-icon{background:#6366f1}
+
+/* Next.js App */
+.zone-nextjs{top:0;left:230px;width:520px;height:460px;border-color:#f59e0b40;background:rgba(245,158,11,0.03)}
+.zone-nextjs .zone-label{color:#fbbf24}
+.zone-nextjs .zone-icon{background:#f59e0b}
+
+/* Supabase */
+.zone-supabase{top:0;right:0;width:400px;height:460px;border-color:#10b98140;background:rgba(16,185,129,0.03)}
+.zone-supabase .zone-label{color:#34d399}
+.zone-supabase .zone-icon{background:#10b981}
+
+/* CI/CD & External */
+.zone-cicd{bottom:0;left:0;width:560px;height:310px;border-color:#f43f5e40;background:rgba(244,63,94,0.03)}
+.zone-cicd .zone-label{color:#fb7185}
+.zone-cicd .zone-icon{background:#f43f5e}
+
+/* Infra */
+.zone-infra{bottom:0;right:0;width:600px;height:310px;border-color:#06b6d440;background:rgba(6,182,212,0.03)}
+.zone-infra .zone-label{color:#22d3ee}
+.zone-infra .zone-icon{background:#06b6d4}
+
+/* Node boxes */
+.node{position:absolute;border-radius:12px;padding:12px 14px;cursor:pointer;transition:all .25s ease;border:1.5px solid rgba(255,255,255,0.08);display:flex;flex-direction:column;align-items:center;gap:6px;min-width:100px;text-align:center;backdrop-filter:blur(8px)}
+.node:hover{transform:translateY(-3px) scale(1.04);z-index:10;border-color:rgba(255,255,255,0.2)}
+.node-icon{font-size:24px;line-height:1}
+.node-title{font-size:0.7rem;font-weight:600;line-height:1.2}
+.node-sub{font-size:0.6rem;color:#94a3b8;font-weight:400}
+
+/* Node color variants */
+.n-purple{background:linear-gradient(135deg,rgba(99,102,241,0.2),rgba(139,92,246,0.12));box-shadow:0 4px 20px rgba(99,102,241,0.15)}
+.n-purple:hover{box-shadow:0 8px 30px rgba(99,102,241,0.3)}
+.n-orange{background:linear-gradient(135deg,rgba(245,158,11,0.18),rgba(251,146,60,0.1));box-shadow:0 4px 20px rgba(245,158,11,0.12)}
+.n-orange:hover{box-shadow:0 8px 30px rgba(245,158,11,0.25)}
+.n-green{background:linear-gradient(135deg,rgba(16,185,129,0.18),rgba(52,211,153,0.1));box-shadow:0 4px 20px rgba(16,185,129,0.12)}
+.n-green:hover{box-shadow:0 8px 30px rgba(16,185,129,0.25)}
+.n-red{background:linear-gradient(135deg,rgba(244,63,94,0.18),rgba(251,113,133,0.1));box-shadow:0 4px 20px rgba(244,63,94,0.12)}
+.n-red:hover{box-shadow:0 8px 30px rgba(244,63,94,0.25)}
+.n-cyan{background:linear-gradient(135deg,rgba(6,182,212,0.18),rgba(34,211,238,0.1));box-shadow:0 4px 20px rgba(6,182,212,0.12)}
+.n-cyan:hover{box-shadow:0 8px 30px rgba(6,182,212,0.25)}
+.n-white{background:rgba(255,255,255,0.06);box-shadow:0 4px 15px rgba(0,0,0,0.2)}
+.n-white:hover{box-shadow:0 8px 25px rgba(255,255,255,0.1)}
+
+/* Step badges */
+.step{position:absolute;width:24px;height:24px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:0.65rem;font-weight:800;color:#fff;z-index:5;box-shadow:0 2px 8px rgba(0,0,0,0.4)}
+.step-orange{background:#f59e0b}
+.step-purple{background:#8b5cf6}
+.step-green{background:#10b981}
+.step-red{background:#f43f5e}
+.step-cyan{background:#06b6d4}
+
+/* SVG arrows */
+svg.arrows{position:absolute;top:0;left:0;width:100%;height:100%;pointer-events:none;z-index:2}
+svg.arrows line,svg.arrows path{stroke-width:1.8;fill:none}
+.arrow-purple{stroke:#818cf8;opacity:0.5}
+.arrow-orange{stroke:#fbbf24;opacity:0.5}
+.arrow-green{stroke:#34d399;opacity:0.5}
+.arrow-red{stroke:#fb7185;opacity:0.5}
+.arrow-cyan{stroke:#22d3ee;opacity:0.5}
+.arrow-white{stroke:#64748b;opacity:0.4}
+
+/* Tooltip */
+.tooltip{position:fixed;background:rgba(15,23,42,0.96);border:1px solid rgba(255,255,255,0.12);border-radius:12px;padding:16px 18px;max-width:300px;pointer-events:none;opacity:0;transition:opacity .2s;z-index:100;backdrop-filter:blur(16px);box-shadow:0 20px 50px rgba(0,0,0,0.5)}
+.tooltip.show{opacity:1}
+.tooltip h3{font-size:0.85rem;font-weight:700;margin-bottom:6px;color:#f1f5f9}
+.tooltip p{font-size:0.72rem;color:#94a3b8;line-height:1.5}
+.tooltip .tt-badge{display:inline-block;padding:2px 8px;border-radius:6px;font-size:0.6rem;font-weight:600;margin-top:6px}
+.tt-purple{background:rgba(99,102,241,0.2);color:#a5b4fc}
+.tt-green{background:rgba(16,185,129,0.2);color:#6ee7b7}
+.tt-orange{background:rgba(245,158,11,0.2);color:#fcd34d}
+.tt-red{background:rgba(244,63,94,0.2);color:#fda4af}
+
+/* Animated pulse on key nodes */
+@keyframes pulse{0%,100%{box-shadow:0 0 0 0 rgba(99,102,241,0.4)}50%{box-shadow:0 0 0 8px rgba(99,102,241,0)}}
+.pulse-purple{animation:pulse 2.5s infinite}
+@keyframes pulseG{0%,100%{box-shadow:0 0 0 0 rgba(16,185,129,0.4)}50%{box-shadow:0 0 0 8px rgba(16,185,129,0)}}
+.pulse-green{animation:pulseG 2.5s infinite}
+
+/* Background grid */
+body::before{content:'';position:fixed;inset:0;background-image:radial-gradient(rgba(99,102,241,0.06) 1px,transparent 1px);background-size:30px 30px;z-index:-1}
+</style>
+</head>
+<body>
+
+<div class="header">
+  <h1>🔷 TokenFlow — System Architecture</h1>
+  <p>Digital Virtual Queue Management System · Next.js 14 + Supabase + Realtime</p>
+</div>
+
+<div class="legend">
+  <div class="legend-item"><div class="legend-dot" style="background:#818cf8"></div>Client Layer</div>
+  <div class="legend-item"><div class="legend-dot" style="background:#fbbf24"></div>Application Layer (Next.js)</div>
+  <div class="legend-item"><div class="legend-dot" style="background:#34d399"></div>Backend-as-a-Service (Supabase)</div>
+  <div class="legend-item"><div class="legend-dot" style="background:#fb7185"></div>Server Actions &amp; Data Flow</div>
+  <div class="legend-item"><div class="legend-dot" style="background:#22d3ee"></div>Infrastructure &amp; Deployment</div>
+</div>
+
+<div class="canvas" id="canvas">
+  <svg class="arrows" id="arrows"></svg>
+
+  <!-- ===== CLIENT LAYER ===== -->
+  <div class="zone zone-client">
+    <div class="zone-label"><div class="zone-icon">👥</div>Client Layer</div>
+  </div>
+  <div class="node n-purple" id="student" style="top:50px;left:30px;width:140px"
+    data-title="Student Browser"
+    data-desc="Students access the queue system via browser. They can join queues, track tickets in real-time, snooze, cancel, and submit feedback."
+    data-badge="tt-purple" data-badge-text="React Client Components">
+    <div class="node-icon">🎓</div>
+    <div class="node-title">Student Browser</div>
+    <div class="node-sub">Join · Track · Feedback</div>
+  </div>
+  <div class="node n-purple" id="staff" style="top:170px;left:30px;width:140px"
+    data-title="Staff Browser"
+    data-desc="Staff manage department queues: call next, complete, reorder tokens, reply to feedback, and toggle department status."
+    data-badge="tt-purple" data-badge-text="@viva-technology.org">
+    <div class="node-icon">👩‍💼</div>
+    <div class="node-title">Staff Browser</div>
+    <div class="node-sub">Manage · Call · Reply</div>
+  </div>
+  <div class="node n-purple pulse-purple" id="admin" style="top:280px;left:30px;width:140px"
+    data-title="Supreme Admin"
+    data-desc="God-mode access via hardcoded credentials. Full system oversight: suspend/delete users, analytics dashboard, service_role DB access bypassing RLS."
+    data-badge="tt-red" data-badge-text="⚠️ God Mode Cookie">
+    <div class="node-icon">🛡️</div>
+    <div class="node-title">Supreme Admin</div>
+    <div class="node-sub">God Mode · Full Access</div>
+  </div>
+
+  <!-- ===== NEXT.JS APPLICATION LAYER ===== -->
+  <div class="zone zone-nextjs">
+    <div class="zone-label"><div class="zone-icon">▲</div>Application Layer — Next.js 14 (App Router)</div>
+  </div>
+  <div class="step step-orange" style="top:28px;left:400px">1</div>
+  <div class="node n-orange" id="middleware" style="top:48px;left:260px;width:130px"
+    data-title="Edge Middleware"
+    data-desc="Runs on every request. Verifies Supabase auth sessions, checks god_mode cookie, redirects unauthenticated users to /login, and prevents authenticated users from accessing public routes."
+    data-badge="tt-orange" data-badge-text="Edge Runtime">
+    <div class="node-icon">🔐</div>
+    <div class="node-title">Middleware</div>
+    <div class="node-sub">Auth Guard · Edge</div>
+  </div>
+
+  <div class="step step-orange" style="top:28px;left:540px">2</div>
+  <div class="node n-orange" id="rsc" style="top:48px;left:420px;width:130px"
+    data-title="Server Components (RSC)"
+    data-desc="8 page.tsx files fetch data securely on the server via Supabase server client. They pass data as props to client components. Includes departments, ticket, inbox, profile, staff/dashboard, staff/feedback, admin/dashboard pages."
+    data-badge="tt-orange" data-badge-text="8 Server Pages">
+    <div class="node-icon">⚙️</div>
+    <div class="node-title">React Server</div>
+    <div class="node-sub">SSR · Data Fetching</div>
+  </div>
+
+  <div class="step step-orange" style="top:28px;left:680px">3</div>
+  <div class="node n-orange" id="rcc" style="top:48px;left:580px;width:130px"
+    data-title="Client Components"
+    data-desc="10 interactive client components handle state, realtime subscriptions, user interactions, forms, animations (Framer Motion), 3D campus map (R3F), and charts (Recharts)."
+    data-badge="tt-orange" data-badge-text="10 Client Components">
+    <div class="node-icon">⚛️</div>
+    <div class="node-title">React Client</div>
+    <div class="node-sub">State · Realtime · UI</div>
+  </div>
+
+  <!-- Server Actions sub-zone -->
+  <div style="position:absolute;top:170px;left:250px;width:490px;height:270px;border:1.5px dashed rgba(251,146,60,0.25);border-radius:12px;background:rgba(245,158,11,0.02);padding:14px">
+    <div style="font-size:0.65rem;font-weight:700;color:#fbbf24;letter-spacing:1px;text-transform:uppercase;margin-bottom:8px">🔧 Server Actions (17 total)</div>
+  </div>
+
+  <div class="step step-red" style="top:195px;left:290px">4</div>
+  <div class="node n-red" id="sa-login" style="top:210px;left:260px;width:135px"
+    data-title="Login Actions (6)"
+    data-desc="login(), signup(), verifySignupOtp(), requestPasswordReset(), verifyResetOtp(), clearGodMode(). Handles multi-mode auth: student email/password, staff domain verification + access codes, admin hardcoded credentials."
+    data-badge="tt-red" data-badge-text="Auth Server Actions">
+    <div class="node-icon">🔑</div>
+    <div class="node-title">Login Actions</div>
+    <div class="node-sub">6 actions · Auth flows</div>
+  </div>
+
+  <div class="step step-red" style="top:195px;left:440px">5</div>
+  <div class="node n-red" id="sa-student" style="top:210px;left:415px;width:135px"
+    data-title="Student Actions (6)"
+    data-desc="joinQueue(), snoozeToken(), cancelToken(), submitFeedback(), updateProfile(), deleteAccount(). All use anon key with RLS enforcement."
+    data-badge="tt-green" data-badge-text="Anon Key + RLS">
+    <div class="node-icon">📝</div>
+    <div class="node-title">Student Actions</div>
+    <div class="node-sub">6 actions · Queue ops</div>
+  </div>
+
+  <div class="step step-red" style="top:195px;left:600px">6</div>
+  <div class="node n-red" id="sa-staff" style="top:210px;left:570px;width:145px"
+    data-title="Staff Actions (7)"
+    data-desc="callNextToken(), updateTokenStatus(), toggleDepartmentStatus(), staffCancelToken(), moveToken(), resolveFeedback(), deleteFeedback(). Uses anon key + RLS policies."
+    data-badge="tt-green" data-badge-text="Anon Key + RLS">
+    <div class="node-icon">📋</div>
+    <div class="node-title">Staff Actions</div>
+    <div class="node-sub">7 actions · Queue mgmt</div>
+  </div>
+
+  <div class="step step-red" style="top:340px;left:430px">7</div>
+  <div class="node n-red" id="sa-admin" style="top:355px;left:395px;width:155px"
+    data-title="Admin Actions (2)"
+    data-desc="updateProfileStatus() and deleteProfile(). Uses SUPABASE_SERVICE_ROLE_KEY which bypasses RLS entirely. Only accessible via god_mode authentication."
+    data-badge="tt-red" data-badge-text="⚠️ Service Role Key">
+    <div class="node-icon">⚡</div>
+    <div class="node-title">Admin Actions</div>
+    <div class="node-sub">2 actions · Bypass RLS</div>
+  </div>
+
+  <!-- ===== SUPABASE BACKEND ===== -->
+  <div class="zone zone-supabase">
+    <div class="zone-label"><div class="zone-icon">⚡</div>Backend-as-a-Service — Supabase</div>
+  </div>
+
+  <div class="step step-green" style="top:28px;left:835px">8</div>
+  <div class="node n-green" id="auth" style="top:48px;left:790px;width:140px"
+    data-title="Supabase Auth"
+    data-desc="JWT-based cookie sessions via @supabase/ssr. Supports email/password sign-in, OTP verification, password reset. Staff requires @viva-technology.org domain + one-time access code."
+    data-badge="tt-green" data-badge-text="JWT Cookie Sessions">
+    <div class="node-icon">🔒</div>
+    <div class="node-title">Supabase Auth</div>
+    <div class="node-sub">JWT · Sessions · OTP</div>
+  </div>
+
+  <div class="step step-green" style="top:28px;left:1000px">9</div>
+  <div class="node n-green pulse-green" id="postgres" style="top:48px;left:960px;width:140px"
+    data-title="PostgreSQL Database"
+    data-desc="5 tables: departments (3 rows), profiles (16), tokens (23), feedbacks (1), staff_codes (3). RLS enabled on all except staff_codes. Stores complete queue state and user data."
+    data-badge="tt-green" data-badge-text="5 Tables · RLS Enabled">
+    <div class="node-icon">🗄️</div>
+    <div class="node-title">PostgreSQL</div>
+    <div class="node-sub">5 tables · Row Level Security</div>
+  </div>
+
+  <div class="step step-green" style="top:175px;left:835px">10</div>
+  <div class="node n-green" id="realtime" style="top:195px;left:790px;width:140px"
+    data-title="Supabase Realtime"
+    data-desc="7 distinct WebSocket channel patterns: public-departments, token-{id}, dept-{id}, dept-status-{id}, staff-tokens-{id}, staff-dept-{id}, staff-feedbacks-solo-{id}. Pushes postgres_changes events to connected clients."
+    data-badge="tt-green" data-badge-text="7 Channel Patterns">
+    <div class="node-icon">📡</div>
+    <div class="node-title">Realtime</div>
+    <div class="node-sub">WebSocket · 7 channels</div>
+  </div>
+
+  <div class="step step-green" style="top:175px;left:1000px">11</div>
+  <div class="node n-green" id="rls" style="top:195px;left:960px;width:140px"
+    data-title="Row Level Security"
+    data-desc="RLS policies enforce access control at the database level. Students can only read/write their own data. Staff access limited to their department. Admin bypasses via service_role key."
+    data-badge="tt-red" data-badge-text="Admin Bypasses RLS">
+    <div class="node-icon">🛡️</div>
+    <div class="node-title">RLS Policies</div>
+    <div class="node-sub">Per-user · Per-role</div>
+  </div>
+
+  <!-- DB Schema boxes -->
+  <div style="position:absolute;top:330px;left:790px;width:310px;height:110px;border:1.5px dashed rgba(16,185,129,0.2);border-radius:10px;background:rgba(16,185,129,0.02);padding:10px">
+    <div style="font-size:0.6rem;font-weight:700;color:#34d399;letter-spacing:1px;text-transform:uppercase;margin-bottom:6px">📊 Database Schema</div>
+    <div style="display:flex;gap:6px;flex-wrap:wrap">
+      <span style="padding:4px 8px;border-radius:6px;background:rgba(16,185,129,0.15);font-size:0.6rem;color:#6ee7b7;font-weight:500">departments</span>
+      <span style="padding:4px 8px;border-radius:6px;background:rgba(16,185,129,0.15);font-size:0.6rem;color:#6ee7b7;font-weight:500">profiles</span>
+      <span style="padding:4px 8px;border-radius:6px;background:rgba(16,185,129,0.15);font-size:0.6rem;color:#6ee7b7;font-weight:500">tokens</span>
+      <span style="padding:4px 8px;border-radius:6px;background:rgba(16,185,129,0.15);font-size:0.6rem;color:#6ee7b7;font-weight:500">feedbacks</span>
+      <span style="padding:4px 8px;border-radius:6px;background:rgba(244,63,94,0.15);font-size:0.6rem;color:#fda4af;font-weight:500">staff_codes ⚠️</span>
+    </div>
+  </div>
+
+  <!-- ===== DATA FLOW / EXTERNAL ===== -->
+  <div class="zone zone-cicd">
+    <div class="zone-label"><div class="zone-icon">🔄</div>Data Flow Patterns &amp; External Services</div>
+  </div>
+
+  <div class="node n-red" id="read-path" style="top:530px;left:20px;width:155px"
+    data-title="Read Path (SSR)"
+    data-desc="Server Components → Supabase Server Client → PostgreSQL SELECT → Data as props → Client Components. Secured via cookie-based auth."
+    data-badge="tt-orange" data-badge-text="Server → Props → Client">
+    <div class="node-icon">📖</div>
+    <div class="node-title">Read Path (SSR)</div>
+    <div class="node-sub">Server fetch → Props</div>
+  </div>
+
+  <div class="node n-red" id="write-path" style="top:530px;left:200px;width:155px"
+    data-title="Write Path (Server Actions)"
+    data-desc="Client calls Server Action → Supabase Server Client → INSERT/UPDATE/DELETE → revalidatePath() triggers re-render. 17 total actions across 5 files."
+    data-badge="tt-red" data-badge-text="Mutation + Revalidate">
+    <div class="node-icon">✏️</div>
+    <div class="node-title">Write Path</div>
+    <div class="node-sub">Actions → Mutate → Revalidate</div>
+  </div>
+
+  <div class="node n-red" id="push-path" style="top:530px;left:380px;width:155px"
+    data-title="Push Path (Realtime)"
+    data-desc="PostgreSQL postgres_changes → Supabase Realtime → WebSocket → Browser Client → setState or router.refresh(). Enables live queue updates without polling."
+    data-badge="tt-green" data-badge-text="WebSocket Push">
+    <div class="node-icon">🔔</div>
+    <div class="node-title">Push Path</div>
+    <div class="node-sub">Realtime → WebSocket</div>
+  </div>
+
+  <div class="node n-white" id="resend" style="top:680px;left:20px;width:155px"
+    data-title="Resend Email API"
+    data-desc="Dispatches 'It's your turn!' HTML emails when staff calls a token. Currently hardcoded to mob810172@gmail.com for sandbox testing. Gracefully skips if RESEND_API_KEY is not set."
+    data-badge="tt-orange" data-badge-text="Sandbox Mode">
+    <div class="node-icon">📧</div>
+    <div class="node-title">Resend Email</div>
+    <div class="node-sub">Turn notifications</div>
+  </div>
+
+  <div class="node n-white" id="framer" style="top:680px;left:200px;width:155px"
+    data-title="Framer Motion"
+    data-desc="Powers all UI animations: page transitions, modal entrances, card hover effects, status change animations. Used extensively across client components."
+    data-badge="tt-purple" data-badge-text="v12.38.0">
+    <div class="node-icon">🎬</div>
+    <div class="node-title">Framer Motion</div>
+    <div class="node-sub">Animations · Transitions</div>
+  </div>
+
+  <div class="node n-white" id="r3f" style="top:680px;left:380px;width:155px"
+    data-title="React Three Fiber + Drei"
+    data-desc="3D campus visualization with heat-coded department buildings. Colors indicate queue load: gray (empty), green (1-2), amber (3-5), rose (6+). Click-to-join integration."
+    data-badge="tt-green" data-badge-text="3D Heatmap">
+    <div class="node-icon">🗺️</div>
+    <div class="node-title">3D Campus Map</div>
+    <div class="node-sub">R3F · Heatmap · Interactive</div>
+  </div>
+
+  <!-- ===== INFRASTRUCTURE ===== -->
+  <div class="zone zone-infra">
+    <div class="zone-label"><div class="zone-icon">☁️</div>Infrastructure &amp; Security Layers</div>
+  </div>
+
+  <div class="node n-cyan" id="vercel" style="top:530px;left:620px;width:150px"
+    data-title="Vercel Deployment"
+    data-desc="Next.js 14 deployed on Vercel. Edge middleware runs at the CDN edge. Server Components and Server Actions run in serverless functions. Static assets served from global CDN."
+    data-badge="tt-purple" data-badge-text="Edge + Serverless">
+    <div class="node-icon">▲</div>
+    <div class="node-title">Vercel</div>
+    <div class="node-sub">Edge · Serverless · CDN</div>
+  </div>
+
+  <div class="node n-cyan" id="https" style="top:530px;left:800px;width:150px"
+    data-title="HTTPS / TLS"
+    data-desc="All traffic encrypted in transit via HTTPS. Both Vercel and Supabase enforce TLS. Cookie-based JWT sessions transmitted securely."
+    data-badge="tt-green" data-badge-text="Encrypted Transit">
+    <div class="node-icon">🔒</div>
+    <div class="node-title">HTTPS / TLS</div>
+    <div class="node-sub">Encrypted in transit</div>
+  </div>
+
+  <div class="node n-cyan" id="env" style="top:530px;left:980px;width:150px"
+    data-title="Environment Config"
+    data-desc="4 env variables: NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABASE_ANON_KEY (client+server), SUPABASE_SERVICE_ROLE_KEY (server only), RESEND_API_KEY (server only)."
+    data-badge="tt-red" data-badge-text="4 Env Variables">
+    <div class="node-icon">🔧</div>
+    <div class="node-title">Environment</div>
+    <div class="node-sub">.env.local · 4 secrets</div>
+  </div>
+
+  <!-- Role boxes -->
+  <div style="position:absolute;top:670px;left:610px;width:520px;height:120px;border:1.5px dashed rgba(6,182,212,0.2);border-radius:10px;background:rgba(6,182,212,0.02);padding:10px">
+    <div style="font-size:0.6rem;font-weight:700;color:#22d3ee;letter-spacing:1px;text-transform:uppercase;margin-bottom:8px">🔐 Three-Tier Security Model</div>
+    <div style="display:flex;gap:10px">
+      <div style="flex:1;padding:8px;border-radius:8px;background:rgba(99,102,241,0.1);text-align:center">
+        <div style="font-size:16px">🎓</div>
+        <div style="font-size:0.6rem;font-weight:600;color:#a5b4fc">Student</div>
+        <div style="font-size:0.55rem;color:#94a3b8">Email + Password</div>
+      </div>
+      <div style="flex:1;padding:8px;border-radius:8px;background:rgba(245,158,11,0.1);text-align:center">
+        <div style="font-size:16px">👩‍💼</div>
+        <div style="font-size:0.6rem;font-weight:600;color:#fcd34d">Staff</div>
+        <div style="font-size:0.55rem;color:#94a3b8">Domain + Access Code</div>
+      </div>
+      <div style="flex:1;padding:8px;border-radius:8px;background:rgba(244,63,94,0.1);text-align:center">
+        <div style="font-size:16px">🛡️</div>
+        <div style="font-size:0.6rem;font-weight:600;color:#fda4af">Admin</div>
+        <div style="font-size:0.55rem;color:#94a3b8">God Mode Cookie</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Stats bar -->
+  <div style="position:absolute;bottom:-50px;left:50%;transform:translateX(-50%);display:flex;gap:20px;padding:12px 24px;background:rgba(15,23,42,0.8);border:1px solid rgba(255,255,255,0.08);border-radius:12px;backdrop-filter:blur(12px)">
+    <div style="text-align:center"><div style="font-size:1.1rem;font-weight:800;color:#818cf8">~30</div><div style="font-size:0.55rem;color:#94a3b8">Source Files</div></div>
+    <div style="text-align:center"><div style="font-size:1.1rem;font-weight:800;color:#fbbf24">17</div><div style="font-size:0.55rem;color:#94a3b8">Server Actions</div></div>
+    <div style="text-align:center"><div style="font-size:1.1rem;font-weight:800;color:#34d399">5</div><div style="font-size:0.55rem;color:#94a3b8">DB Tables</div></div>
+    <div style="text-align:center"><div style="font-size:1.1rem;font-weight:800;color:#22d3ee">7</div><div style="font-size:0.55rem;color:#94a3b8">RT Channels</div></div>
+    <div style="text-align:center"><div style="font-size:1.1rem;font-weight:800;color:#fb7185">3</div><div style="font-size:0.55rem;color:#94a3b8">User Roles</div></div>
+    <div style="text-align:center"><div style="font-size:1.1rem;font-weight:800;color:#a78bfa">2</div><div style="font-size:0.55rem;color:#94a3b8">Integrations</div></div>
+  </div>
+</div>
+
+<div class="tooltip" id="tooltip">
+  <h3 id="tt-title"></h3>
+  <p id="tt-desc"></p>
+  <span class="tt-badge" id="tt-badge"></span>
+</div>
+
+<script>
+// Draw connection arrows
+const connections = [
+  // Clients → Middleware
+  {from:'student',to:'middleware',cls:'arrow-purple',dash:false},
+  {from:'staff',to:'middleware',cls:'arrow-purple',dash:false},
+  {from:'admin',to:'middleware',cls:'arrow-purple',dash:false},
+  // Middleware → RSC → RCC
+  {from:'middleware',to:'rsc',cls:'arrow-orange',dash:false},
+  {from:'rsc',to:'rcc',cls:'arrow-orange',dash:false},
+  // RCC → Server Actions
+  {from:'rcc',to:'sa-login',cls:'arrow-red',dash:true},
+  {from:'rcc',to:'sa-student',cls:'arrow-red',dash:true},
+  {from:'rcc',to:'sa-staff',cls:'arrow-red',dash:true},
+  // Server Actions → Supabase
+  {from:'sa-login',to:'auth',cls:'arrow-green',dash:false},
+  {from:'sa-student',to:'postgres',cls:'arrow-green',dash:false},
+  {from:'sa-staff',to:'postgres',cls:'arrow-green',dash:false},
+  {from:'sa-admin',to:'postgres',cls:'arrow-red',dash:true},
+  // DB ↔ Realtime
+  {from:'postgres',to:'realtime',cls:'arrow-green',dash:false},
+  {from:'postgres',to:'rls',cls:'arrow-green',dash:true},
+  // Realtime → Clients (WebSocket)
+  {from:'realtime',to:'rcc',cls:'arrow-green',dash:true},
+];
+
+const svg = document.getElementById('arrows');
+const ns = 'http://www.w3.org/2000/svg';
+
+function getCenter(id) {
+  const el = document.getElementById(id);
+  if (!el) return {x:0,y:0};
+  const canvas = document.getElementById('canvas');
+  const cr = canvas.getBoundingClientRect();
+  const er = el.getBoundingClientRect();
+  return {x: er.left - cr.left + er.width/2, y: er.top - cr.top + er.height/2};
+}
+
+function drawArrows() {
+  svg.innerHTML = '';
+  // Arrowhead markers
+  const colors = {
+    'arrow-purple':'#818cf8','arrow-orange':'#fbbf24','arrow-green':'#34d399','arrow-red':'#fb7185','arrow-cyan':'#22d3ee','arrow-white':'#64748b'
+  };
+  const defs = document.createElementNS(ns,'defs');
+  for (const [cls, col] of Object.entries(colors)) {
+    const marker = document.createElementNS(ns,'marker');
+    marker.setAttribute('id','head-'+cls);
+    marker.setAttribute('viewBox','0 0 10 7');
+    marker.setAttribute('refX','10');
+    marker.setAttribute('refY','3.5');
+    marker.setAttribute('markerWidth','8');
+    marker.setAttribute('markerHeight','6');
+    marker.setAttribute('orient','auto');
+    const poly = document.createElementNS(ns,'polygon');
+    poly.setAttribute('points','0 0, 10 3.5, 0 7');
+    poly.setAttribute('fill',col);
+    poly.setAttribute('opacity','0.6');
+    marker.appendChild(poly);
+    defs.appendChild(marker);
+  }
+  svg.appendChild(defs);
+
+  connections.forEach(c => {
+    const a = getCenter(c.from), b = getCenter(c.to);
+    const line = document.createElementNS(ns,'line');
+    line.setAttribute('x1',a.x);line.setAttribute('y1',a.y);
+    line.setAttribute('x2',b.x);line.setAttribute('y2',b.y);
+    line.classList.add(c.cls);
+    if(c.dash) line.setAttribute('stroke-dasharray','6,4');
+    line.setAttribute('marker-end','url(#head-'+c.cls+')');
+    svg.appendChild(line);
+  });
+}
+
+drawArrows();
+window.addEventListener('resize', drawArrows);
+
+// Tooltip logic
+const tooltip = document.getElementById('tooltip');
+const ttTitle = document.getElementById('tt-title');
+const ttDesc = document.getElementById('tt-desc');
+const ttBadge = document.getElementById('tt-badge');
+
+document.querySelectorAll('.node').forEach(node => {
+  node.addEventListener('mouseenter', e => {
+    ttTitle.textContent = node.dataset.title || '';
+    ttDesc.textContent = node.dataset.desc || '';
+    ttBadge.textContent = node.dataset.badgeText || '';
+    ttBadge.className = 'tt-badge ' + (node.dataset.badge || '');
+    tooltip.classList.add('show');
+  });
+  node.addEventListener('mousemove', e => {
+    let x = e.clientX + 16, y = e.clientY - 10;
+    if (x + 310 > window.innerWidth) x = e.clientX - 320;
+    if (y + 150 > window.innerHeight) y = e.clientY - 150;
+    tooltip.style.left = x + 'px';
+    tooltip.style.top = y + 'px';
+  });
+  node.addEventListener('mouseleave', () => {
+    tooltip.classList.remove('show');
+  });
+});
+</script>
+</body>
+</html>
