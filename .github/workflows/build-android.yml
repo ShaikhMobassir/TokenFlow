@@ -1,0 +1,66 @@
+name: Build Native Android APK
+
+on:
+  workflow_dispatch:  # Wait for user to trigger this manually!
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Install Capacitor Build Dependencies
+        run: |
+          npm i @capacitor/core
+          npm i -D @capacitor/cli @capacitor/android
+
+      - name: Create basic web directory for Capacitor setup
+        run: |
+          mkdir -p www
+          echo "<html><body>Redirecting to Tokenflow...</body></html>" > www/index.html
+
+      - name: Initialize Capacitor
+        run: npx cap init Tokenflow com.tokenflow.app --web-dir www
+
+      - name: Add Android Platform
+        run: npx cap add android
+
+      - name: Update Capacitor Config for Live URL Wrapper
+        run: |
+          cat << 'EOF' > capacitor.config.ts
+          import { CapacitorConfig } from '@capacitor/cli';
+          const config: CapacitorConfig = {
+            appId: 'com.tokenflow.app',
+            appName: 'Tokenflow',
+            webDir: 'www',
+            bundledWebRuntime: false,
+            server: {
+              url: 'https://tokenflow.vercel.app',
+              cleartext: true
+            }
+          };
+          export default config;
+          EOF
+          npx cap sync android
+
+      - name: Setup Java
+        uses: actions/setup-java@v3
+        with:
+          distribution: 'zulu'
+          java-version: '17'
+          cache: 'gradle'
+
+      - name: Build Debug APK
+        working-directory: ./android
+        run: ./gradlew assembleDebug
+
+      - name: Upload APK Ready For Phone
+        uses: actions/upload-artifact@v4
+        with:
+          name: tokenflow-android-native-app
+          path: android/app/build/outputs/apk/debug/app-debug.apk

@@ -13,19 +13,19 @@ const BUILDING_LAYOUT = [
     deptKey: 'Admissions Office',
     label: 'Admissions',
     sub: 'Main Building',
-    x: 6, y: 12, w: 32, h: 36,
+    x: 6, y: 12, w: 34, h: 36,
   },
   {
     deptKey: 'Scholarship Department',
     label: 'Scholarship',
     sub: 'Bursar Building',
-    x: 50, y: 8, w: 36, h: 26,
+    x: 48, y: 8, w: 36, h: 26,
   },
   {
     deptKey: 'Exam Cell',
     label: 'Exam Cell',
     sub: 'Library Basement',
-    x: 50, y: 46, w: 36, h: 30,
+    x: 48, y: 46, w: 36, h: 30,
   },
 ]
 
@@ -57,9 +57,9 @@ export function CampusMap({ waitCounts, departments, onDepartmentClick }: Campus
 
       {/* Map canvas */}
       <div className="relative w-full" style={{ paddingBottom: '56%' }}>
-        <div className="absolute inset-0 p-4 sm:p-8">
+        <div className="absolute inset-0 p-2 sm:p-6">
           {/* Road lines */}
-          <div className="absolute inset-0 p-4 sm:p-8 pointer-events-none">
+          <div className="absolute inset-0 p-2 sm:p-6 pointer-events-none">
             {/* Horizontal road */}
             <div style={{
               position: 'absolute', left: '5%', right: '5%',
@@ -121,30 +121,37 @@ export function CampusMap({ waitCounts, departments, onDepartmentClick }: Campus
                 )}
 
                 <span style={{
-                  color: label, fontWeight: 700, fontSize: 'clamp(9px, 1.8vw, 13px)',
-                  textAlign: 'center', lineHeight: 1.2,
+                  color: label, fontWeight: 700, fontSize: 'clamp(7px, 1.8vw, 12px)',
+                  textAlign: 'center', lineHeight: 1.1,
                   textShadow: `0 0 8px ${label}`,
                   transition: 'color 0.3s',
+                  wordBreak: 'break-word',
+                  maxWidth: '100%'
                 }}>
                   {b.label}
                 </span>
                 <span style={{
-                  color: '#52525b', fontSize: 'clamp(7px, 1.2vw, 10px)',
+                  color: '#52525b', fontSize: 'clamp(6px, 1.1vw, 9px)',
                   textAlign: 'center', letterSpacing: '0.05em',
+                  whiteSpace: 'nowrap',
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis',
+                  maxWidth: '100%'
                 }}>
                   {b.sub}
                 </span>
                 {badge && (
                   <span style={{
-                    marginTop: 4, padding: '1px 8px',
+                    marginTop: 3, padding: '1px 6px',
                     borderRadius: 999,
                     background: `${badge.color}22`,
                     border: `1px solid ${badge.color}66`,
                     color: badge.color,
-                    fontSize: 'clamp(7px, 1vw, 9px)',
+                    fontSize: 'clamp(6px, 1vw, 8px)',
                     fontWeight: 700,
                     letterSpacing: '0.04em',
                     animation: 'pulse-badge 2s ease-in-out infinite',
+                    whiteSpace: 'nowrap'
                   }}>
                     {badge.text}
                   </span>
@@ -168,7 +175,7 @@ export function CampusMap({ waitCounts, departments, onDepartmentClick }: Campus
       </div>
 
       {/* Legend */}
-      <div className="absolute top-4 right-4 bg-zinc-900/80 backdrop-blur-xl text-[10px] sm:text-xs font-semibold p-3 rounded-2xl border border-zinc-800 shadow-2xl flex flex-col gap-2 pointer-events-none">
+      <div className="absolute top-2 right-2 sm:top-4 sm:right-4 bg-zinc-900/80 backdrop-blur-xl text-[9px] sm:text-xs font-semibold p-2 sm:p-3 rounded-2xl border border-zinc-800 shadow-2xl flex flex-col gap-1.5 sm:gap-2 pointer-events-none z-20">
         {[
           { color: '#71717a', label: 'Empty' },
           { color: '#10b981', label: 'Fast (1–2)' },
