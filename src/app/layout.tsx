@@ -11,7 +11,6 @@ export const viewport: Viewport = {
 export const metadata: Metadata = {
   title: 'Tokenflow',
   description: 'Digital queue management system',
-  manifest: '/manifest.json',
   appleWebApp: {
     capable: true,
     statusBarStyle: 'default',
