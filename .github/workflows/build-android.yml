@@ -36,7 +36,7 @@ jobs:
             webDir: 'www',
             bundledWebRuntime: false,
             server: {
-              url: 'https://tokenflow.vercel.app',
+              url: 'https://token-flow-pied.vercel.app',
               cleartext: true
             }
           };

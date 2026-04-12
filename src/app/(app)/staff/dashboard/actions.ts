@@ -1,6 +1,7 @@
 'use server'
 
 import { createClient } from '@/utils/supabase/server'
+import { createClient as createAdminClient } from '@supabase/supabase-js'
 import { revalidatePath } from 'next/cache'
 
 import { Resend } from 'resend'
@@ -16,9 +17,14 @@ async function dispatchCallEmail(departmentId: string, queueNumber: number, stud
   const supabase = createClient()
   const { data: dept } = await supabase.from('departments').select('name').eq('id', departmentId).single()
   
-  // Fetch the actual student's email from their profile
-  const { data: studentProfile } = await supabase.from('profiles').select('email').eq('id', studentId).single()
-  const studentEmail = studentProfile?.email
+  // Fetch the student's email from auth.users via admin API
+  // (profiles table doesn't store email — Supabase auth does)
+  const adminSupabase = createAdminClient(
+    process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    process.env.SUPABASE_SERVICE_ROLE_KEY!
+  )
+  const { data: { user: studentUser } } = await adminSupabase.auth.admin.getUserById(studentId)
+  const studentEmail = studentUser?.email
 
   if (!studentEmail) {
     console.warn(`[SYS] Could not find email for student ${studentId}`)
