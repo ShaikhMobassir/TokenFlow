@@ -1,12 +1,16 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useMemo } from 'react'
 import { createBrowserClient } from '@supabase/ssr'
 import { useRouter } from 'next/navigation'
 import { resolveFeedback, deleteFeedback } from '../dashboard/actions'
 import { MessageSquare, XCircle, Loader2 } from 'lucide-react'
+import type { DepartmentRecord, FeedbackRecord } from '@/types/database'
 
-export function StaffFeedbackClient({ departments, initialDepartmentId, initialFeedbacks }: { departments: any[], initialDepartmentId: string, initialFeedbacks: any[] }) {
+type ActionResult = { error?: string; success?: boolean }
+type ServerAction<TArgs extends unknown[]> = (...args: TArgs) => Promise<ActionResult | undefined>
+
+export function StaffFeedbackClient({ departments, initialDepartmentId, initialFeedbacks }: { departments: DepartmentRecord[], initialDepartmentId: string, initialFeedbacks: FeedbackRecord[] }) {
   const router = useRouter()
   const [departmentId, setDepartmentId] = useState(initialDepartmentId)
   
@@ -16,10 +20,10 @@ export function StaffFeedbackClient({ departments, initialDepartmentId, initialF
   const [loadingObj, setLoadingObj] = useState<Record<string, boolean>>({})
   const [replyTexts, setReplyTexts] = useState<Record<string, string>>({})
   
-  const supabase = createBrowserClient(
+  const supabase = useMemo(() => createBrowserClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
-  )
+  ), [])
 
   useEffect(() => { setFeedbacks(initialFeedbacks) }, [initialFeedbacks])
 
@@ -33,9 +37,14 @@ export function StaffFeedbackClient({ departments, initialDepartmentId, initialF
     return () => {
       supabase.removeChannel(feedbackSub)
     }
-  }, [department.id, router])
+  }, [department.id, router, supabase])
 
-  const handleAction = async (action: any, params: any, idKey: string, optimisticAction?: () => void) => {
+  const handleAction = async <TArgs extends unknown[]>(
+    action: ServerAction<TArgs>,
+    params: TArgs,
+    idKey: string,
+    optimisticAction?: () => void
+  ) => {
     setLoadingObj(prev => ({ ...prev, [idKey]: true }))
     if (optimisticAction) optimisticAction()
     try {
@@ -76,7 +85,7 @@ export function StaffFeedbackClient({ departments, initialDepartmentId, initialF
             }}
             className="h-10 px-4 rounded-lg bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-sm font-semibold cursor-pointer outline-none focus:ring-2 focus:ring-indigo-500 transition-shadow"
           >
-            {departments.map((d: any) => (
+            {departments.map((d) => (
               <option key={d.id} value={d.id}>{d.name}</option>
             ))}
           </select>

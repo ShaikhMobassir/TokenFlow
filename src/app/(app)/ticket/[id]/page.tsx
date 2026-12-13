@@ -20,7 +20,7 @@ export default async function TicketPage({ params }: { params: { id: string } })
     redirect('/departments')
   }
 
-  const { count, error } = await supabase
+  const { count } = await supabase
     .from('tokens')
     .select('*', { count: 'exact', head: true })
     .eq('department_id', token.department_id)

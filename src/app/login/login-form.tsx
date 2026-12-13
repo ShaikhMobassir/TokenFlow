@@ -2,11 +2,11 @@
 
 import { useState, useEffect } from 'react'
 import { createBrowserClient } from '@supabase/ssr'
-import { useRouter } from 'next/navigation'
 import { Button } from '@/components/ui/button'
 import { useToast } from '@/hooks/use-toast'
 import { login, signup, requestPasswordReset, verifySignupOtp, verifyResetOtp } from './actions'
 import { Loader2, Eye, EyeOff, ArrowLeft } from 'lucide-react'
+import type { DepartmentRecord } from '@/types/database'
 
 export function LoginForm() {
   const [view, setView] = useState<'login' | 'signup' | 'forgot_password' | 'otp_signup' | 'otp_reset'>('login')
@@ -19,11 +19,10 @@ export function LoginForm() {
   const [staffCode, setStaffCode] = useState('')
   const [role, setRole] = useState<'student' | 'staff' | 'admin'>('student')
   const [deptId, setDeptId] = useState('')
-  const [departments, setDepartments] = useState<any[]>([])
+  const [departments, setDepartments] = useState<DepartmentRecord[]>([])
   
   const [loading, setLoading] = useState(false)
   const { toast } = useToast()
-  const router = useRouter()
   
   const supabase = createBrowserClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -106,13 +105,7 @@ export function LoginForm() {
     }
     
     const action = view === 'login' ? login : signup
-    const result = await action(formData) as any
-    
-    if (result?.override_url) {
-      toast({ title: 'Supreme Override Accepted', description: 'Teleporting to dashboard...' })
-      window.location.href = result.override_url
-      return
-    }
+    const result: { error?: string; requires_otp?: boolean } | undefined = await action(formData)
 
     setLoading(false)
     
@@ -153,7 +146,7 @@ export function LoginForm() {
           </button>
         )}
         <h2 className="text-3xl font-bold tracking-tight text-zinc-900 dark:text-zinc-50">
-          {role === 'admin' ? 'Supreme Override' : getTitle()}
+          {role === 'admin' ? 'Admin Sign In' : getTitle()}
         </h2>
         <p className="mt-2 text-sm text-zinc-600 dark:text-zinc-400">
           {role === 'admin' ? 'Authorized personnel access only.' : getSubtitle()}

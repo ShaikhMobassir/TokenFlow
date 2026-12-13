@@ -27,7 +27,7 @@ export async function deleteAccount() {
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return { error: 'Not authenticated' }
 
-  // Execute the secure postgres function to instantly eradicate the account
+  // Execute the PostgreSQL function to permanently delete the account.
   const { error } = await supabase.rpc('delete_user')
   if (error) return { error: error.message }
 

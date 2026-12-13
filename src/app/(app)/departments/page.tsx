@@ -1,6 +1,7 @@
 import { createClient } from '@/utils/supabase/server'
 import { redirect } from 'next/navigation'
 import { DepartmentList } from './department-list'
+import type { WaitCountMap } from '@/types/database'
 
 export default async function DepartmentsPage() {
   const supabase = createClient()
@@ -22,10 +23,10 @@ export default async function DepartmentsPage() {
     .from('department_wait_counts')
     .select('*')
 
-  const waitCounts = counts?.reduce((acc: any, row) => {
+  const waitCounts = counts?.reduce((acc: WaitCountMap, row: { department_id: string; waiting_count: number }) => {
     acc[row.department_id] = row.waiting_count
     return acc
-  }, {})
+  }, {} as WaitCountMap)
 
   return (
     <div className="space-y-6">

@@ -1,16 +1,28 @@
 'use client'
 
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect, useRef, useCallback, useMemo } from 'react'
 import { createBrowserClient } from '@supabase/ssr'
-import { Clock, MapPin, AlertCircle, BellRing, XCircle, ArrowDownCircle, MessageSquare } from 'lucide-react'
+import { MapPin, AlertCircle, BellRing, XCircle, ArrowDownCircle, MessageSquare } from 'lucide-react'
 import { useToast } from '@/hooks/use-toast'
 import { snoozeToken, cancelToken, submitFeedback } from './actions'
 import { useRouter } from 'next/navigation'
+import type { DepartmentRecord, TokenRecord } from '@/types/database'
 
-export function TicketTracker({ initialToken, initialPeopleAhead }: { initialToken: any, initialPeopleAhead: number }) {
-  const [token, setToken] = useState(initialToken)
+type ActionResult = { error?: string; success?: boolean }
+type TicketAction = (tokenId: string) => Promise<ActionResult | undefined>
+
+export function TicketTracker({ initialToken, initialPeopleAhead }: { initialToken: TokenRecord, initialPeopleAhead: number }) {
+  const [token, setToken] = useState<TokenRecord>(initialToken)
   const [peopleAhead, setPeopleAhead] = useState(initialPeopleAhead)
-  const [department, setDepartment] = useState(initialToken.departments)
+  const [department, setDepartment] = useState<DepartmentRecord>(
+    initialToken.departments ?? {
+      id: initialToken.department_id,
+      name: 'Department',
+      location_zone: '',
+      avg_service_minutes: 5,
+      is_active: true,
+    }
+  )
   const [loadingAction, setLoadingAction] = useState<string | null>(null)
   
   const [feedback, setFeedback] = useState('')
@@ -21,19 +33,32 @@ export function TicketTracker({ initialToken, initialPeopleAhead }: { initialTok
   const tokenRef = useRef(token)
   useEffect(() => { tokenRef.current = token }, [token])
   
-  const supabase = createBrowserClient(
+  const supabase = useMemo(() => createBrowserClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
-  )
+  ), [])
   const { toast } = useToast()
+  const toastRef = useRef(toast)
+  useEffect(() => { toastRef.current = toast }, [toast])
   const router = useRouter()
+
+  const fetchCount = useCallback(async () => {
+    const { count } = await supabase
+      .from('tokens')
+      .select('*', { count: 'exact', head: true })
+      .eq('department_id', tokenRef.current.department_id)
+      .eq('status', 'waiting')
+      .lt('daily_queue_number', tokenRef.current.daily_queue_number)
+    
+    setPeopleAhead(count || 0)
+  }, [supabase])
 
   useEffect(() => {
     const tokenSub = supabase.channel(`token-${token.id}`)
       .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'tokens', filter: `id=eq.${token.id}` }, (payload) => {
         setToken({ ...tokenRef.current, ...payload.new })
         if (payload.new.status === 'called') {
-          toast({ title: 'It is your turn!', description: 'Please head directly to the counter/office.' })
+          toastRef.current({ title: 'It is your turn!', description: 'Please head directly to the counter/office.' })
         } else if (payload.new.status === 'completed' || payload.new.status === 'cancelled') {
           router.push('/departments')
         }
@@ -48,7 +73,7 @@ export function TicketTracker({ initialToken, initialPeopleAhead }: { initialTok
 
     const deptSub = supabase.channel(`dept-status-${token.department_id}`)
       .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'departments', filter: `id=eq.${token.department_id}` }, (payload) => {
-        setDepartment({ ...department, ...payload.new })
+        setDepartment(prev => ({ ...prev, ...payload.new }))
       })
       .subscribe()
 
@@ -57,20 +82,9 @@ export function TicketTracker({ initialToken, initialPeopleAhead }: { initialTok
       supabase.removeChannel(deptTokensSub)
       supabase.removeChannel(deptSub)
     }
-  }, [token.id])
+  }, [fetchCount, router, supabase, token.department_id, token.id])
 
-  const fetchCount = async () => {
-    const { count } = await supabase
-      .from('tokens')
-      .select('*', { count: 'exact', head: true })
-      .eq('department_id', tokenRef.current.department_id)
-      .eq('status', 'waiting')
-      .lt('daily_queue_number', tokenRef.current.daily_queue_number)
-    
-    setPeopleAhead(count || 0)
-  }
-
-  const handleAction = async (actionFn: any, actionName: string) => {
+  const handleAction = async (actionFn: TicketAction, actionName: string) => {
     setLoadingAction(actionName)
     const res = await actionFn(token.id)
     if (res?.error) {
@@ -101,7 +115,7 @@ export function TicketTracker({ initialToken, initialPeopleAhead }: { initialTok
     }
   }
 
-  const waitTimeRaw = peopleAhead * department.avg_service_minutes
+  const waitTimeRaw = peopleAhead * (department.avg_service_minutes ?? 5)
   const waitTime = waitTimeRaw === 0 && token.status === 'waiting' ? 1 : waitTimeRaw
   const isWalkingTime = waitTime <= 10 && waitTime > 0
 
@@ -142,7 +156,7 @@ export function TicketTracker({ initialToken, initialPeopleAhead }: { initialTok
         {isWalkingTime && department.is_active && token.status === 'waiting' && (
           <div className="bg-indigo-50 dark:bg-indigo-950/40 text-indigo-800 dark:text-indigo-300 p-4 rounded-xl flex items-start ring-1 ring-indigo-200 dark:ring-indigo-800/60">
             <BellRing className="w-5 h-5 mr-3 mt-0.5 flex-shrink-0" />
-            <div className="text-sm font-medium leading-relaxed">It's almost your turn! You should start heading towards {department.location_zone}.</div>
+            <div className="text-sm font-medium leading-relaxed">It&apos;s almost your turn! You should start heading towards {department.location_zone}.</div>
           </div>
         )}
       </div>
@@ -154,7 +168,7 @@ export function TicketTracker({ initialToken, initialPeopleAhead }: { initialTok
           className="w-full flex items-center justify-center rounded-lg h-12 text-zinc-700 bg-white dark:bg-zinc-950 dark:text-zinc-300 border border-zinc-300 dark:border-zinc-700 hover:bg-zinc-100 dark:hover:bg-zinc-800 font-semibold disabled:opacity-50"
         >
           <ArrowDownCircle className="w-4 h-4 mr-2" />
-          {loadingAction === 'snooze' ? 'Processing...' : 'Snooze 3 Spots'}
+          {loadingAction === 'snooze' ? 'Processing...' : 'Move to End of Line'}
         </button>
         <button 
           disabled={!!loadingAction}

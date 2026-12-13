@@ -1,52 +1,67 @@
 'use server'
 
-import { createClient as createSupabaseClient } from '@supabase/supabase-js'
+import { createClient as createServiceClient } from '@supabase/supabase-js'
+import { createClient } from '@/utils/supabase/server'
+import { isAdmin } from '@/lib/auth'
 import { revalidatePath } from 'next/cache'
-import { cookies } from 'next/headers'
 
-export async function updateProfileStatus(userId: string, newStatus: string) {
-  const isGodMode = cookies().get('god_mode')?.value === 'true'
-  if (!isGodMode) return { error: 'Unauthorized override attempted.' }
+async function hasAdminAccess() {
+  const supabase = createClient()
+  const { data: { user } } = await supabase.auth.getUser()
+  if (!user) return false
 
-  const supabase = createSupabaseClient(
+  const { data: profile } = await supabase
+    .from('profiles')
+    .select('role')
+    .eq('id', user.id)
+    .maybeSingle()
+
+  return isAdmin(user, profile)
+}
+
+function createAdminClient() {
+  return createServiceClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.SUPABASE_SERVICE_ROLE_KEY!
   )
+}
+
+export async function updateProfileStatus(userId: string, newStatus: string) {
+  if (!(await hasAdminAccess())) {
+    return { error: 'Unauthorized: Admin privileges required.' }
+  }
+
+  const supabase = createAdminClient()
   const { error } = await supabase.from('profiles').update({ status: newStatus }).eq('id', userId)
-  
+
   if (error) return { error: error.message }
-  
+
   revalidatePath('/admin/dashboard')
   return { success: true }
 }
 
 export async function deleteProfile(userId: string) {
-  const isGodMode = cookies().get('god_mode')?.value === 'true'
-  if (!isGodMode) return { error: 'Unauthorized override attempted.' }
-
-  const supabase = createSupabaseClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.SUPABASE_SERVICE_ROLE_KEY!
-  )
-  
-  // Since Tokenflow tables may lack native 'ON DELETE CASCADE' constraints causing foreign key conflicts, 
-  // we force a manual cascaded purge across all relationships before destroying the root auth node.
-  const { error: err1 } = await supabase.from('feedbacks').delete().eq('student_id', userId)
-  if (err1) return { error: `FB_FAIL: ${err1.message}` }
-
-  const { error: err2 } = await supabase.from('tokens').delete().eq('student_id', userId)
-  if (err2) return { error: `TOK_FAIL: ${err2.message}` }
-
-  const { error: err3 } = await supabase.from('profiles').delete().eq('id', userId)
-  if (err3) return { error: `PROF_FAIL: ${err3.message}` }
-  
-  // Finally obliterate the backend auth identity.
-  // If the core auth user was already deleted natively or orphaned, we safely ignore the 'user not found' error.
-  const { error: err4 } = await supabase.auth.admin.deleteUser(userId)
-  if (err4 && !err4.message.toLowerCase().includes('not found')) {
-    return { error: `AUTH_FAIL: ${err4.message}` }
+  if (!(await hasAdminAccess())) {
+    return { error: 'Unauthorized: Admin privileges required.' }
   }
-  
+
+  const supabase = createAdminClient()
+
+  // Remove dependent records before deleting the profile and Auth user.
+  const { error: feedbackError } = await supabase.from('feedbacks').delete().eq('student_id', userId)
+  if (feedbackError) return { error: `Failed to delete user feedback: ${feedbackError.message}` }
+
+  const { error: tokenError } = await supabase.from('tokens').delete().eq('student_id', userId)
+  if (tokenError) return { error: `Failed to delete user tokens: ${tokenError.message}` }
+
+  const { error: profileError } = await supabase.from('profiles').delete().eq('id', userId)
+  if (profileError) return { error: `Failed to delete user profile: ${profileError.message}` }
+
+  const { error: authError } = await supabase.auth.admin.deleteUser(userId)
+  if (authError && !authError.message.toLowerCase().includes('not found')) {
+    return { error: `Failed to delete Auth user: ${authError.message}` }
+  }
+
   revalidatePath('/admin/dashboard')
   return { success: true }
 }

@@ -7,9 +7,10 @@ import {
   CartesianGrid, Tooltip,
   ResponsiveContainer, Legend,
   PieChart, Pie, Cell,
-  BarChart, Bar,
+  type PieLabelRenderProps,
 } from 'recharts'
 import { Clock, AlertTriangle, TrendingUp, Trophy, Users2, Percent } from 'lucide-react'
+import type { DepartmentRecord, ProfileRecord, TokenRecord } from '@/types/database'
 
 // ─── helpers ────────────────────────────────────────────────────────────────
 
@@ -34,14 +35,22 @@ function StatCard({ label, value, sub, icon: Icon, color }: {
 const CHART_COLORS = ['#818cf8', '#34d399', '#f59e0b', '#f43f5e', '#a78bfa', '#38bdf8']
 
 const PIE_RADIAN = Math.PI / 180
-function PieLabel({ cx, cy, midAngle, innerRadius, outerRadius, percent, name }: any) {
-  if (percent < 0.05) return null
-  const radius = innerRadius + (outerRadius - innerRadius) * 0.55
-  const x = cx + radius * Math.cos(-midAngle * PIE_RADIAN)
-  const y = cy + radius * Math.sin(-midAngle * PIE_RADIAN)
+function PieLabel({ cx, cy, midAngle, innerRadius, outerRadius, percent }: PieLabelRenderProps) {
+  const percentValue = typeof percent === 'number' ? percent : 0
+  if (percentValue < 0.05) return null
+
+  const cxValue = typeof cx === 'number' ? cx : 0
+  const cyValue = typeof cy === 'number' ? cy : 0
+  const innerValue = typeof innerRadius === 'number' ? innerRadius : 0
+  const outerValue = typeof outerRadius === 'number' ? outerRadius : 0
+  const midValue = typeof midAngle === 'number' ? midAngle : 0
+
+  const radius = innerValue + (outerValue - innerValue) * 0.55
+  const x = cxValue + radius * Math.cos(-midValue * PIE_RADIAN)
+  const y = cyValue + radius * Math.sin(-midValue * PIE_RADIAN)
   return (
     <text x={x} y={y} fill="#fff" textAnchor="middle" dominantBaseline="central" fontSize={11} fontWeight={700}>
-      {`${(percent * 100).toFixed(0)}%`}
+      {`${(percentValue * 100).toFixed(0)}%`}
     </text>
   )
 }
@@ -53,9 +62,9 @@ export function AdminMetrics({
   departments,
   profiles,
 }: {
-  tokens: any[]
-  departments: any[]
-  profiles: any[]
+  tokens: TokenRecord[]
+  departments: DepartmentRecord[]
+  profiles: ProfileRecord[]
 }) {
 
   // ── 1. Volume over time (existing chart) ──────────────────────────────────
@@ -128,7 +137,7 @@ export function AdminMetrics({
     })
     return staff.map(s => ({
       name: s.full_name?.split(' ')[0] || 'Staff',
-      dept: deptMap[s.department_id] || '—',
+      dept: s.department_id ? (deptMap[s.department_id] || '—') : '—',
       active: s.department_id ? (deptActiveTokens[s.department_id] || 0) : 0,
     })).sort((a, b) => b.active - a.active)
   }, [profiles, tokens, departments])
@@ -311,7 +320,7 @@ export function AdminMetrics({
           {/* Staff workload bar */}
           <div className="bg-white dark:bg-zinc-950 p-6 rounded-2xl border border-zinc-200 dark:border-zinc-800 shadow-sm">
             <h3 className="text-base font-semibold text-zinc-900 dark:text-zinc-50 mb-1">Staff Workload Distribution</h3>
-            <p className="text-xs text-zinc-500 mb-4">Active tokens in each staff member's department</p>
+            <p className="text-xs text-zinc-500 mb-4">Active tokens in each staff member&apos;s department</p>
             {staffWorkload.length > 0 ? (
               <div className="space-y-3">
                 {staffWorkload.map((s, i) => {

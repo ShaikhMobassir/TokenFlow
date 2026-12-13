@@ -1,8 +1,9 @@
 'use client'
 
 import { Mail, CheckCircle } from 'lucide-react'
+import type { FeedbackRecord } from '@/types/database'
 
-export function StudentInboxClient({ initialFeedbacks }: { initialFeedbacks: any[] }) {
+export function StudentInboxClient({ initialFeedbacks }: { initialFeedbacks: FeedbackRecord[] }) {
   if (!initialFeedbacks || initialFeedbacks.length === 0) {
     return (
       <div className="text-center py-20 text-zinc-500">

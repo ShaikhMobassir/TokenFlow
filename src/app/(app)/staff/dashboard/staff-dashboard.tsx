@@ -1,13 +1,17 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useMemo } from 'react'
 import { createBrowserClient } from '@supabase/ssr'
 import { useToast } from '@/hooks/use-toast'
 import { useRouter } from 'next/navigation'
 import { callNextToken, updateTokenStatus, toggleDepartmentStatus, staffCancelToken, moveToken } from './actions'
 import { CheckCircle, XCircle, Play, Pause, BellRing, ArrowUp, ArrowDown } from 'lucide-react'
+import type { DepartmentRecord, TokenRecord } from '@/types/database'
 
-export function StaffDashboard({ initialTokens, departments, initialDepartmentId }: { initialTokens: any[], departments: any[], initialDepartmentId: string }) {
+type ActionResult = { error?: string; success?: boolean }
+type ServerAction<TArgs extends unknown[]> = (...args: TArgs) => Promise<ActionResult | undefined>
+
+export function StaffDashboard({ initialTokens, departments, initialDepartmentId }: { initialTokens: TokenRecord[], departments: DepartmentRecord[], initialDepartmentId: string }) {
   const router = useRouter()
   // Department Switching
   const [departmentId, setDepartmentId] = useState(initialDepartmentId)
@@ -23,10 +27,10 @@ export function StaffDashboard({ initialTokens, departments, initialDepartmentId
   const [localDept, setLocalDept] = useState(department)
   const [loadingObj, setLoadingObj] = useState<Record<string, boolean>>({})
   
-  const supabase = createBrowserClient(
+  const supabase = useMemo(() => createBrowserClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
-  )
+  ), [])
   const { toast } = useToast()
 
   // Sync state with server props when navigated
@@ -51,9 +55,14 @@ export function StaffDashboard({ initialTokens, departments, initialDepartmentId
       supabase.removeChannel(tokenSub)
       supabase.removeChannel(deptSub)
     }
-  }, [department.id, router])
+  }, [department.id, router, supabase])
 
-  const handleAction = async (action: any, params: any, idKey: string, optimisticAction?: () => void) => {
+  const handleAction = async <TArgs extends unknown[]>(
+    action: ServerAction<TArgs>,
+    params: TArgs,
+    idKey: string,
+    optimisticAction?: () => void
+  ) => {
     setLoadingObj(prev => ({ ...prev, [idKey]: true }))
     if (optimisticAction) optimisticAction() // Instant UI reflection! No stutter!
 
@@ -63,13 +72,14 @@ export function StaffDashboard({ initialTokens, departments, initialDepartmentId
         toast({ variant: 'destructive', title: 'Action Denied', description: res.error })
         router.refresh() // Sync back to truth if failed
       }
-    } catch (e: any) {
-      if (e.name === 'AbortError' || String(e).includes('fetch failed') || String(e).includes('next/router')) {
-         // Ignore violent Next.js navigation cancellations caused by Realtime Websocket callbacks outracing the Server Action flight response
+    } catch (error) {
+      const errorName = error instanceof Error ? error.name : ''
+      if (errorName === 'AbortError' || String(error).includes('fetch failed') || String(error).includes('next/router')) {
+         // Ignore navigation cancellations caused by Realtime callbacks overlapping Server Action responses.
          return
       }
-      toast({ variant: 'destructive', title: 'SYSTEM CRASH TRACE', description: String(e.stack || e.message || e) })
-      console.error(e)
+      toast({ variant: 'destructive', title: 'Action Failed', description: 'The queue action could not be completed. Please try again.' })
+      console.error(error)
     } finally {
       setLoadingObj(prev => ({ ...prev, [idKey]: false }))
     }
@@ -129,7 +139,7 @@ export function StaffDashboard({ initialTokens, departments, initialDepartmentId
 
   const handleCallSpecific = async (id: string) => {
     if (calledToken) {
-       // Push current called back into waiting silently if staff manually overrides
+       // Return the currently called token to waiting when staff changes its status.
        await handleAction(updateTokenStatus, [calledToken.id, 'waiting'], 'complete') 
     }
     
@@ -159,7 +169,7 @@ export function StaffDashboard({ initialTokens, departments, initialDepartmentId
             }}
             className="h-10 px-4 rounded-lg bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-sm font-semibold cursor-pointer outline-none focus:ring-2 focus:ring-indigo-500 transition-shadow"
           >
-            {departments.map((d: any) => (
+            {departments.map((d) => (
               <option key={d.id} value={d.id}>{d.name}</option>
             ))}
           </select>
@@ -279,7 +289,7 @@ export function StaffDashboard({ initialTokens, departments, initialDepartmentId
         <div className="border border-zinc-200 dark:border-zinc-800 rounded-xl bg-white dark:bg-zinc-950 h-full shadow-sm">
           <div className="p-6 pb-2">
             <h3 className="text-xl font-bold">History Overview</h3>
-            <p className="text-sm text-zinc-500">Today's completed tickets for {localDept.name}</p>
+            <p className="text-sm text-zinc-500">Today&apos;s completed tickets for {localDept.name}</p>
           </div>
           <div className="p-6">
             <div className="space-y-1">

@@ -1,8 +1,10 @@
 'use client'
 
 import { useState } from 'react'
+import Image from 'next/image'
 import { useToast } from '@/hooks/use-toast'
 import { Loader2, Trash2, PowerOff, Power } from 'lucide-react'
+import type { DepartmentRecord, ProfileRecord, TokenRecord } from '@/types/database'
 
 import { AdminMetrics } from './admin-metrics'
 import { updateProfileStatus, deleteProfile } from './actions'
@@ -13,9 +15,9 @@ export function AdminDashboardClient({
   departments,
   stats 
 }: { 
-  profiles: any[], 
-  tokens: any[],
-  departments: any[],
+  profiles: ProfileRecord[], 
+  tokens: TokenRecord[],
+  departments: DepartmentRecord[],
   stats: { totalStudents: number, totalStaff: number, totalResolved: number, totalPending: number } 
 }) {
   const { toast } = useToast()
@@ -29,7 +31,7 @@ export function AdminDashboardClient({
       const { error } = await updateProfileStatus(userId, newStatus)
       if (error) throw new Error(error)
       toast({ title: 'Status updated', description: `User is now ${newStatus}` })
-    } catch (e) {
+    } catch {
       toast({ variant: 'destructive', title: 'Error', description: 'Failed to update status' })
     } finally {
       setLoadingId(null)
@@ -37,14 +39,18 @@ export function AdminDashboardClient({
   }
 
   const handleDelete = async (userId: string) => {
-    if (!confirm('Are you absolutely sure you want to eradicate this identity? This cannot be undone.')) return
+    if (!confirm('Are you sure you want to permanently delete this user? This cannot be undone.')) return
     setLoadingId('del_'+userId)
     try {
       const { error } = await deleteProfile(userId)
       if (error) throw new Error(error)
-      toast({ title: 'Identity Eradicated', description: 'User has been permanently deleted from the system.' })
-    } catch (e: any) {
-      toast({ variant: 'destructive', title: 'Deletion Failed', description: String(e.message) })
+      toast({ title: 'User Deleted', description: 'User has been permanently deleted from the system.' })
+    } catch (error) {
+      toast({
+        variant: 'destructive',
+        title: 'Deletion Failed',
+        description: error instanceof Error ? error.message : 'Failed to delete the user.',
+      })
     } finally {
       setLoadingId(null)
     }
@@ -73,19 +79,19 @@ export function AdminDashboardClient({
           onClick={() => setActiveTab('metrics')}
           className={`px-4 py-2 text-sm font-semibold rounded-md transition-all ${activeTab === 'metrics' ? 'bg-white dark:bg-zinc-950 shadow-sm text-zinc-900 dark:text-zinc-50' : 'text-zinc-500 hover:text-zinc-700 dark:hover:text-zinc-300'}`}
         >
-          System Velocities
+          System Metrics
         </button>
         <button 
           onClick={() => setActiveTab('students')}
           className={`px-4 py-2 text-sm font-semibold rounded-md transition-all ${activeTab === 'students' ? 'bg-white dark:bg-zinc-950 shadow-sm text-indigo-600 dark:text-indigo-400' : 'text-zinc-500 hover:text-zinc-700 dark:hover:text-zinc-300'}`}
         >
-          Student Identities
+          Students
         </button>
         <button 
           onClick={() => setActiveTab('staff')}
           className={`px-4 py-2 text-sm font-semibold rounded-md transition-all ${activeTab === 'staff' ? 'bg-white dark:bg-zinc-950 shadow-sm text-fuchsia-600 dark:text-fuchsia-400' : 'text-zinc-500 hover:text-zinc-700 dark:hover:text-zinc-300'}`}
         >
-          Staff & Personnel
+          Staff
         </button>
       </div>
 
@@ -97,8 +103,8 @@ export function AdminDashboardClient({
       {activeTab !== 'metrics' && (
       <div className="bg-white dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-xl shadow-sm overflow-hidden">
         <div className="p-6 border-b border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900/50">
-          <h2 className="text-lg font-semibold text-zinc-900 dark:text-zinc-50">{activeTab === 'students' ? 'Student Network' : 'Staff Directory'}</h2>
-          <p className="text-sm text-zinc-500 mt-1">Manage, suspend, or eradicate identities belonging to this class.</p>
+          <h2 className="text-lg font-semibold text-zinc-900 dark:text-zinc-50">{activeTab === 'students' ? 'Student Directory' : 'Staff Directory'}</h2>
+          <p className="text-sm text-zinc-500 mt-1">Manage account status or permanently delete users in this group.</p>
         </div>
         <div className="overflow-x-auto">
           <table className="w-full text-left text-sm whitespace-nowrap">
@@ -107,7 +113,7 @@ export function AdminDashboardClient({
                 <th className="px-6 py-4">Full Name</th>
                 <th className="px-6 py-4">Role</th>
                 <th className="px-6 py-4">Status</th>
-                <th className="px-6 py-4 text-right">Supreme Actions</th>
+                <th className="px-6 py-4 text-right">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-zinc-200 dark:divide-zinc-800">
@@ -117,7 +123,14 @@ export function AdminDashboardClient({
                     <div className="flex items-center gap-3">
                       <div className="relative w-8 h-8 rounded-full overflow-hidden bg-zinc-100 dark:bg-zinc-800 shrink-0">
                         {p.avatar_url ? (
-                          <img src={p.avatar_url} alt="" className="w-full h-full object-cover" />
+                          <Image
+                            src={p.avatar_url}
+                            alt=""
+                            width={32}
+                            height={32}
+                            unoptimized
+                            className="w-full h-full object-cover"
+                          />
                         ) : (
                           <div className="w-full h-full flex items-center justify-center font-bold text-zinc-400 text-xs">
                             {p.full_name?.substring(0, 2).toUpperCase() || 'U'}
@@ -157,7 +170,7 @@ export function AdminDashboardClient({
                         onClick={() => handleDelete(p.id)}
                         disabled={loadingId === 'del_'+p.id}
                         className="flex items-center justify-center w-8 h-8 rounded-lg border border-red-200 text-red-600 hover:bg-red-50 dark:border-red-900/50 dark:hover:bg-red-950/30 transition-colors"
-                        title="Eradicate Account"
+                        title="Delete User"
                       >
                         {loadingId === 'del_'+p.id ? <Loader2 className="w-4 h-4 animate-spin" /> : <Trash2 className="w-4 h-4" />}
                       </button>
@@ -168,7 +181,7 @@ export function AdminDashboardClient({
             </tbody>
           </table>
           {profiles.filter(p => p.role === (activeTab === 'students' ? 'student' : 'staff')).length === 0 && (
-            <div className="p-8 text-center text-zinc-500">No identities found for this class.</div>
+            <div className="p-8 text-center text-zinc-500">No users found in this group.</div>
           )}
         </div>
       </div>

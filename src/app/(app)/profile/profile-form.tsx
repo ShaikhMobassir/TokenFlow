@@ -1,12 +1,14 @@
 'use client'
 
 import { useState } from 'react'
+import Image from 'next/image'
 import { createBrowserClient } from '@supabase/ssr'
 import { useToast } from '@/hooks/use-toast'
 import { updateProfile, deleteAccount } from './actions'
 import { UploadCloud, Loader2, Save } from 'lucide-react'
+import type { ProfileRecord } from '@/types/database'
 
-export function ProfileForm({ profile, user }: { profile: any, user: any }) {
+export function ProfileForm({ profile, user }: { profile: ProfileRecord, user: { id: string; email?: string | null } }) {
   const [fullName, setFullName] = useState(profile?.full_name || '')
   const [year, setYear] = useState(profile?.year || '')
   const [branch, setBranch] = useState(profile?.branch || '')
@@ -53,7 +55,7 @@ export function ProfileForm({ profile, user }: { profile: any, user: any }) {
     if (res?.error) {
       toast({ variant: 'destructive', title: 'Error', description: res.error })
     } else {
-      toast({ title: 'Profile Updated', description: 'Your changes have been saved gracefully.' })
+      toast({ title: 'Profile Updated', description: 'Your changes have been saved.' })
     }
     setLoading(false)
   }
@@ -67,8 +69,8 @@ export function ProfileForm({ profile, user }: { profile: any, user: any }) {
       toast({ variant: 'destructive', title: 'Error', description: res.error })
       setDeleting(false)
     } else {
-      toast({ title: 'Account Deleted', description: 'Your account has been completely wiped.' })
-      // Hard redirect to clear out all state and session caching instantly
+      toast({ title: 'Account Deleted', description: 'Your account has been permanently deleted.' })
+      // Full page redirect ensures the session cache is cleared after deletion
       window.location.href = '/'
     }
   }
@@ -81,7 +83,7 @@ export function ProfileForm({ profile, user }: { profile: any, user: any }) {
       <div className="flex items-center gap-6 p-6 border border-zinc-200 dark:border-zinc-800 rounded-xl bg-white dark:bg-zinc-950">
         <div className="relative h-24 w-24 rounded-full overflow-hidden border-2 border-zinc-100 dark:border-zinc-800 bg-zinc-100 dark:bg-zinc-900 shrink-0">
           {avatarUrl ? (
-            <img src={avatarUrl} alt="Avatar" className="h-full w-full object-cover" />
+            <Image src={avatarUrl} alt="Avatar" width={96} height={96} unoptimized className="h-full w-full object-cover" />
           ) : (
             <div className="h-full w-full flex items-center justify-center font-bold text-3xl text-zinc-400">
               {initials}
@@ -119,7 +121,7 @@ export function ProfileForm({ profile, user }: { profile: any, user: any }) {
           <input 
             type="email" 
             disabled 
-            value={user.email} 
+            value={user.email ?? ''} 
             className="w-full h-10 px-3 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900 text-zinc-500 cursor-not-allowed text-sm"
           />
         </div>
@@ -170,7 +172,7 @@ export function ProfileForm({ profile, user }: { profile: any, user: any }) {
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center p-6 border border-red-200 dark:border-red-900/50 bg-red-50/50 dark:bg-red-950/20 rounded-xl gap-4">
         <div>
           <h4 className="font-semibold text-red-600 dark:text-red-400">Danger Zone</h4>
-          <p className="text-sm text-red-500 dark:text-red-400/80 mt-1">Permanently delete your account. This will completely wipe your profile from the database.</p>
+          <p className="text-sm text-red-500 dark:text-red-400/80 mt-1">Permanently delete your account. This will permanently remove your profile from the database.</p>
         </div>
         <button 
           type="button" 

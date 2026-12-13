@@ -7,8 +7,9 @@ import { useToast } from '@/hooks/use-toast'
 import { useState, useEffect } from 'react'
 import { createBrowserClient } from '@supabase/ssr'
 import { CampusMap } from '@/components/campus-map'
+import type { DepartmentRecord, WaitCountMap } from '@/types/database'
 
-export function DepartmentList({ departments, waitCounts }: { departments: any[], waitCounts: any }) {
+export function DepartmentList({ departments, waitCounts }: { departments: DepartmentRecord[], waitCounts: WaitCountMap }) {
   const router = useRouter()
   const { toast } = useToast()
   const [loadingId, setLoadingId] = useState<string | null>(null)
@@ -58,7 +59,7 @@ export function DepartmentList({ departments, waitCounts }: { departments: any[]
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {departments.map((dept) => {
             const waiting = waitCounts[dept.id] || 0
-            const estimatedWaitRaw = waiting * dept.avg_service_minutes
+            const estimatedWaitRaw = waiting * (dept.avg_service_minutes ?? 5)
             const estimatedWait = waiting === 0 ? 1 : estimatedWaitRaw
             
             return (
@@ -122,7 +123,7 @@ export function DepartmentList({ departments, waitCounts }: { departments: any[]
               <div className="flex flex-col border-l pl-4 border-zinc-200 dark:border-zinc-800">
                 <span className="text-zinc-500 text-xs font-medium uppercase tracking-wider mb-1">Est. Wait</span>
                 <div className="flex items-center text-rose-600 dark:text-rose-400">
-                  <span className="font-bold text-2xl">{(waitCounts[selectedDept.id] || 0) === 0 ? 1 : (waitCounts[selectedDept.id] || 0) * selectedDept.avg_service_minutes}</span>
+                  <span className="font-bold text-2xl">{(waitCounts[selectedDept.id] || 0) === 0 ? 1 : (waitCounts[selectedDept.id] || 0) * (selectedDept.avg_service_minutes ?? 5)}</span>
                   <span className="ml-1 text-sm font-medium">min</span>
                 </div>
               </div>

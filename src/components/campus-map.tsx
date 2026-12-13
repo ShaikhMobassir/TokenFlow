@@ -1,10 +1,11 @@
 'use client'
 
 import { useState } from 'react'
+import type { DepartmentRecord } from '@/types/database'
 
 interface CampusMapProps {
   waitCounts: Record<string, number>
-  departments: any[]
+  departments: DepartmentRecord[]
   onDepartmentClick: (deptId: string) => void
 }
 
@@ -78,9 +79,9 @@ export function CampusMap({ waitCounts, departments, onDepartmentClick }: Campus
 
           {/* Buildings */}
           {BUILDING_LAYOUT.map((b) => {
-            const dept = departments.find((d) => d.name === b.deptKey) || { is_active: false, id: null }
+            const dept = departments.find((d) => d.name === b.deptKey) ?? { id: '', is_active: false }
             const count = dept.is_active ? (waitCounts[dept.id] ?? 0) : 0
-            const { bg, glow, label, badge } = heatColor(count, dept.is_active)
+            const { bg, glow, label, badge } = heatColor(count, Boolean(dept.is_active))
             const isHovered = hovered === b.deptKey
             const isClickable = dept.is_active && dept.id
 

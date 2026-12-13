@@ -1,10 +1,9 @@
 import { NextResponse, type NextRequest } from 'next/server'
 import { createServerClient } from '@supabase/ssr'
+import { isAdmin } from '@/lib/auth'
 
 export async function middleware(request: NextRequest) {
-  let supabaseResponse = NextResponse.next({
-    request,
-  })
+  let supabaseResponse = NextResponse.next({ request })
 
   const supabase = createServerClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -15,10 +14,8 @@ export async function middleware(request: NextRequest) {
           return request.cookies.getAll()
         },
         setAll(cookiesToSet) {
-          cookiesToSet.forEach(({ name, value, options }) => request.cookies.set(name, value))
-          supabaseResponse = NextResponse.next({
-            request,
-          })
+          cookiesToSet.forEach(({ name, value }) => request.cookies.set(name, value))
+          supabaseResponse = NextResponse.next({ request })
           cookiesToSet.forEach(({ name, value, options }) =>
             supabaseResponse.cookies.set(name, value, options)
           )
@@ -31,31 +28,42 @@ export async function middleware(request: NextRequest) {
     data: { user },
   } = await supabase.auth.getUser()
 
-  // Public routes (No login required)
-  const isPublicRoute = request.nextUrl.pathname.startsWith('/login') || 
-                        request.nextUrl.pathname.startsWith('/register') || 
-                        request.nextUrl.pathname.startsWith('/admin/login') ||
-                        request.nextUrl.pathname.startsWith('/auth')
+  const pathname = request.nextUrl.pathname
+  const isPublicRoute =
+    pathname.startsWith('/login') ||
+    pathname.startsWith('/register') ||
+    pathname.startsWith('/admin/login') ||
+    pathname.startsWith('/auth')
 
-  const isGodMode = request.cookies.get('god_mode')?.value === 'true'
-
-  if (!user && !isPublicRoute && !isGodMode) {
+  if (!user && !isPublicRoute) {
     const url = request.nextUrl.clone()
     url.pathname = '/login'
     return NextResponse.redirect(url)
   }
 
-  // Redirect logged in users away from login
-  if ((user || isGodMode) && isPublicRoute) {
+  let profile: { role?: string | null } | null = null
+  if (user) {
+    const { data } = await supabase
+      .from('profiles')
+      .select('role')
+      .eq('id', user.id)
+      .maybeSingle()
+    profile = data
+  }
+
+  if (user && pathname.startsWith('/admin/dashboard') && !isAdmin(user, profile)) {
     const url = request.nextUrl.clone()
-    
-    if (isGodMode || user?.email === 'ahmedmobassir25@gmail.com') {
-      url.pathname = '/admin/dashboard'
-    } else {
-      url.pathname = '/departments' // Default route for logged in student
-    }
-    
-    // Check role from profiles if possible? Can be done in layout. 
+    url.pathname = '/departments'
+    return NextResponse.redirect(url)
+  }
+
+  if (user && isPublicRoute) {
+    const url = request.nextUrl.clone()
+    url.pathname = isAdmin(user, profile)
+      ? '/admin/dashboard'
+      : profile?.role === 'staff'
+        ? '/staff/dashboard'
+        : '/departments'
     return NextResponse.redirect(url)
   }
 
